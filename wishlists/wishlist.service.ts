@@ -69,11 +69,11 @@ export class WishlistService {
       relations: ['items'],
     });
 
-    wishlist.items.forEach(item => {
+    wishlist.items.forEach(async item => {
       const curWishlistProduct = whishlistDTO.items.find(({ productId }) => item.productId === productId.toString());
 
       if (!curWishlistProduct) {
-        this.wishlistProductRepository.remove(item);
+        await this.wishlistProductRepository.remove(item);
         wishlist.items = wishlist.items.filter(curItem => curItem.id !== item.id);
       }
     });

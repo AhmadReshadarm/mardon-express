@@ -4,15 +4,25 @@ import { SubsribeService } from './subsribe.service';
 import { Controller, Delete, Get, Middleware, Post } from '../../core/decorators';
 import { HttpStatus } from '../../core/lib/http-status';
 import { validation } from '../../core/lib/validator';
-import { Subscribe } from '../../core/entities';
-import { isAdmin, isUser, verifyToken } from '../../core/middlewares';
+import { DownloadRequest, Subscribe } from '../../core/entities';
+import { isAdmin, isUser, sendDownloadLeadLimiter, verifyToken } from '../../core/middlewares';
 import { MailingService } from '../mailing/mailing.service';
 import { sendAdminEmailToCallLimiter } from '../rate.limite';
+
+const getClientIp = (req: Request): string => {
+  const xff = req.headers['x-forwarded-for'];
+  if (typeof xff === 'string') return xff.split(',')[0].trim();
+  if (Array.isArray(xff)) return xff[0];
+  return req.socket?.remoteAddress ?? '';
+};
 
 @singleton()
 @Controller('/subscribes')
 export class SubscribeController {
-  constructor(private mailingService: MailingService, private subscribeService: SubsribeService) {}
+  constructor(
+    private mailingService: MailingService,
+    private subscribeService: SubsribeService,
+  ) {}
 
   @Get()
   @Middleware([verifyToken, isAdmin])
@@ -113,6 +123,46 @@ export class SubscribeController {
       await this.mailingService.sendMail(req.body);
     } catch (error) {
       console.log(error);
+    }
+  }
+
+  // ---------- NEW: capture download lead (public) ----------
+  @Post('download-request')
+  @Middleware([sendDownloadLeadLimiter])
+  async createDownloadRequest(req: Request, resp: Response) {
+    try {
+      const lead = new DownloadRequest({
+        phone: req.body.phone,
+        city: req.body.city,
+        format: req.body.format,
+        sourcePage: req.body.sourcePage,
+        referrer: req.body.referrer,
+        deviceType: req.body.deviceType ?? 'unknown',
+        userAgent: req.headers['user-agent'] as string | undefined,
+        ipAddress: getClientIp(req),
+      });
+      await validation(lead);
+      const created = await this.subscribeService.createDownloadRequest(lead);
+      resp.status(HttpStatus.CREATED).json(created);
+    } catch (error) {
+      resp.status(HttpStatus.INTERNAL_SERVER_ERROR).json(error);
+    }
+  }
+
+  // ---------- NEW: list download leads (admin) ----------
+  @Get('download-requests')
+  @Middleware([verifyToken, isAdmin])
+  async getDownloadRequests(req: Request, resp: Response) {
+    try {
+      const limit = Number(req.query.limit) || 500;
+      const offset = Number(req.query.offset) || 0;
+      const result = await this.subscribeService.getDownloadRequests({
+        limit,
+        offset,
+      });
+      resp.status(HttpStatus.OK).json(result);
+    } catch (error) {
+      resp.status(HttpStatus.INTERNAL_SERVER_ERROR).json(error);
     }
   }
 

@@ -1,13 +1,16 @@
 import { singleton } from 'tsyringe';
 import { DataSource, Equal, Repository } from 'typeorm';
-import { Subscribe } from '../../core/entities';
+import { Subscribe, DownloadRequest } from '../../core/entities';
+// import { DownloadRequest } from 'core/entities/mailer';
 
 @singleton()
 export class SubsribeService {
   private subscribeRepository: Repository<Subscribe>;
+  private downloadRequestRepository: Repository<DownloadRequest>;
 
   constructor(dataSource: DataSource) {
     this.subscribeRepository = dataSource.getRepository(Subscribe);
+    this.downloadRequestRepository = dataSource.getRepository(DownloadRequest);
   }
 
   async getSubscribers() {
@@ -40,5 +43,23 @@ export class SubsribeService {
     });
 
     return this.subscribeRepository.remove(mail);
+  }
+
+  // ---------------- downloads ----------------
+  async createDownloadRequest(data: Partial<DownloadRequest>): Promise<DownloadRequest> {
+    const entity = new DownloadRequest(data);
+    return this.downloadRequestRepository.save(entity);
+  }
+
+  async getDownloadRequests(opts?: {
+    limit?: number;
+    offset?: number;
+  }): Promise<{ rows: DownloadRequest[]; count: number }> {
+    const [rows, count] = await this.downloadRequestRepository.findAndCount({
+      order: { createdAt: 'DESC' },
+      take: opts?.limit ?? 500,
+      skip: opts?.offset ?? 0,
+    });
+    return { rows, count };
   }
 }

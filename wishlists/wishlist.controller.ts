@@ -17,7 +17,9 @@ export class WishlistController {
       const wishlists = await this.wishlistService.getWishlists(req.query);
 
       resp.json(wishlists);
-    } catch (error) {}
+    } catch (error) {
+      resp.status(HttpStatus.INTERNAL_SERVER_ERROR).json(error);
+    }
   }
 
   @Get(':id')
