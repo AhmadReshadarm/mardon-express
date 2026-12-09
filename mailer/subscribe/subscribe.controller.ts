@@ -141,7 +141,7 @@ export class SubscribeController {
         userAgent: req.headers['user-agent'] as string | undefined,
         ipAddress: getClientIp(req),
       });
-      await validation(lead);
+      // await validation(lead);
       const created = await this.subscribeService.createDownloadRequest(lead);
       resp.status(HttpStatus.CREATED).json(created);
     } catch (error) {
