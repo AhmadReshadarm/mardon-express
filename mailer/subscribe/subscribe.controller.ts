@@ -139,7 +139,7 @@ export class SubscribeController {
         referrer: req.body.referrer,
         deviceType: req.body.deviceType ?? 'unknown',
         userAgent: req.headers['user-agent'] as string | undefined,
-        ipAddress: getClientIp(req),
+        ipAddress: getClientIp(req) ?? 'unknown',
       });
       // await validation(lead);
       const created = await this.subscribeService.createDownloadRequest(lead);
