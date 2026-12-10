@@ -30,6 +30,10 @@ export class DownloadRequest {
   @IsString()
   sourcePage?: string;
 
+  @Column()
+  @IsNotEmpty()
+  requestedData: string;
+
   @Column({ nullable: true })
   @IsOptional()
   @IsString()
