@@ -136,6 +136,7 @@ export class SubscribeController {
         city: req.body.city,
         format: req.body.format,
         sourcePage: req.body.sourcePage,
+        requestedData: req.body.requestedData,
         referrer: req.body.referrer,
         deviceType: req.body.deviceType ?? 'unknown',
         userAgent: req.headers['user-agent'] as string | undefined,
