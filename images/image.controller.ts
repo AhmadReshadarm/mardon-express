@@ -178,141 +178,141 @@ export class ImageController {
   //   }
   // }
   // ==========================================================================================================
-  // @Get('compress/:fileName')
-  // @Middleware([createDestinationCompressed])
-  // async getCompressedImage(req: Request, resp: Response) {
-  //   const { qlty, width, height, lossless } = req.query;
-  //   const { fileName } = req.params;
-
-  //   try {
-  //     const inputPath = `${DESTINATION}/${fileName}`;
-  //     if (!fs.existsSync(inputPath)) {
-  //       return resp.status(HttpStatus.NOT_FOUND).json({ message: 'File not found' });
-  //     }
-
-  //     let image = sharp(inputPath);
-
-  //     // Resize if width is provided
-  //     if (width) {
-  //       const resizeOpts: ResizeOptions = { width: Number(width), fit: 'inside' };
-  //       if (height) resizeOpts.height = Number(height);
-  //       image = image.resize(resizeOpts);
-  //     }
-
-  //     // Convert to WebP with given quality
-  //     image = image.webp({
-  //       lossless: Boolean(lossless),
-  //       quality: Number(qlty) || 75,
-  //     });
-
-  //     // Save to compressed folder (you might want a unique name per size)
-  //     const outputFileName = width ? `w${width}-${fileName}` : fileName; //`thumbnail-${fileName}`;
-  //     const outputPath = `${DESTINATION_COMPRESSED}/${outputFileName}`;
-
-  //     await image.toFile(outputPath);
-
-  //     resp.setHeader('Content-Type', 'image/webp');
-  //     resp.setHeader('Cache-Control', 'public, max-age=31536000');
-  //     resp.sendFile(outputFileName, { root: DESTINATION_COMPRESSED });
-  //   } catch (error) {
-  //     console.error(error);
-  //     resp.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ error: 'Image processing failed' });
-  //   }
-  // }
-  // ==================================================================================================================
-
   @Get('compress/:fileName')
   @Middleware([createDestinationCompressed])
   async getCompressedImage(req: Request, resp: Response) {
+    const { qlty, width, height, lossless } = req.query;
     const { fileName } = req.params;
 
-    // ---- 1. Sanitize filename (path-traversal guard) ----
-    if (!fileName || /[/\\]|\.\./.test(fileName)) {
-      return resp.status(HttpStatus.BAD_REQUEST).json({ message: 'Invalid file name' });
-    }
-
-    // ---- 2. Parse and normalize params ----
-    const width = req.query.width ? Number(req.query.width) : null;
-    const height = req.query.height ? Number(req.query.height) : null;
-    const quality = req.query.qlty ? Number(req.query.qlty) : 75;
-    const lossless = req.query.lossless === 'true';
-
-    if (
-      (width !== null && (!Number.isFinite(width) || width <= 0 || width > 5000)) ||
-      (height !== null && (!Number.isFinite(height) || height <= 0 || height > 5000)) ||
-      !Number.isFinite(quality) ||
-      quality < 1 ||
-      quality > 100
-    ) {
-      return resp.status(HttpStatus.BAD_REQUEST).json({ message: 'Invalid image parameters' });
-    }
-
-    // ---- 3. Deterministic output path ----
-    const outputFileName = buildOutputFileName(fileName, width, height, quality, lossless);
-    const outputPath = path.join(DESTINATION_COMPRESSED, outputFileName);
-
-    // ---- 4. FAST PATH: file already on disk → serve it ----
-    if (fs.existsSync(outputPath)) {
-      resp.setHeader('Content-Type', 'image/webp');
-      resp.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-      return resp.sendFile(outputFileName, { root: DESTINATION_COMPRESSED });
-    }
-
-    // ---- 5. Input must exist ----
-    const inputPath = path.join(DESTINATION, fileName);
-    if (!fs.existsSync(inputPath)) {
-      return resp.status(HttpStatus.NOT_FOUND).json({ message: 'File not found' });
-    }
-
-    // ---- 6. Slow path: generate once, atomically ----
     try {
-      await generateOnce(outputPath, async () => {
-        let image = sharp(inputPath);
+      const inputPath = `${DESTINATION}/${fileName}`;
+      if (!fs.existsSync(inputPath)) {
+        return resp.status(HttpStatus.NOT_FOUND).json({ message: 'File not found' });
+      }
 
-        if (width) {
-          image = image.resize({
-            width,
-            height: height ?? undefined,
-            fit: 'inside',
-          });
-        }
+      let image = sharp(inputPath);
 
-        image = image.webp({ lossless, quality });
+      // Resize if width is provided
+      if (width) {
+        const resizeOpts: ResizeOptions = { width: Number(width), fit: 'inside' };
+        if (height) resizeOpts.height = Number(height);
+        image = image.resize(resizeOpts);
+      }
 
-        // Atomic write: temp file → rename. If the server dies mid-write,
-        // a partial file is never visible to fs.existsSync().
-        const tmpPath = `${outputPath}.${process.pid}.${Date.now()}.tmp`;
-        await image.toFile(tmpPath);
-        await fs.promises.rename(tmpPath, outputPath);
-
-        // Optional: record in DB for cleanup/analytics — see Part 2.
-        // Fire-and-forget, never blocks the response.
-        fs.promises
-          .stat(outputPath)
-          .then(stat =>
-            this.imageService
-              .recordCompressed({
-                filename: outputFileName,
-                originalName: fileName,
-                width,
-                height,
-                quality,
-                lossless,
-                size: stat.size,
-              })
-              .catch(e => console.warn('[compressed] record failed', e)),
-          )
-          .catch(() => {});
+      // Convert to WebP with given quality
+      image = image.webp({
+        lossless: Boolean(lossless),
+        quality: Number(qlty) || 75,
       });
 
+      // Save to compressed folder (you might want a unique name per size)
+      const outputFileName = width ? `w${width}-${fileName}` : fileName; //`thumbnail-${fileName}`;
+      const outputPath = `${DESTINATION_COMPRESSED}/${outputFileName}`;
+
+      await image.toFile(outputPath);
+
       resp.setHeader('Content-Type', 'image/webp');
-      resp.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      resp.setHeader('Cache-Control', 'public, max-age=31536000');
       resp.sendFile(outputFileName, { root: DESTINATION_COMPRESSED });
     } catch (error) {
-      console.error('[compress] generation failed', error);
+      console.error(error);
       resp.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ error: 'Image processing failed' });
     }
   }
+  // ==================================================================================================================
+
+  // @Get('compress/:fileName')
+  // @Middleware([createDestinationCompressed])
+  // async getCompressedImage(req: Request, resp: Response) {
+  //   const { fileName } = req.params;
+
+  //   // ---- 1. Sanitize filename (path-traversal guard) ----
+  //   if (!fileName || /[/\\]|\.\./.test(fileName)) {
+  //     return resp.status(HttpStatus.BAD_REQUEST).json({ message: 'Invalid file name' });
+  //   }
+
+  //   // ---- 2. Parse and normalize params ----
+  //   const width = req.query.width ? Number(req.query.width) : null;
+  //   const height = req.query.height ? Number(req.query.height) : null;
+  //   const quality = req.query.qlty ? Number(req.query.qlty) : 75;
+  //   const lossless = req.query.lossless === 'true';
+
+  //   if (
+  //     (width !== null && (!Number.isFinite(width) || width <= 0 || width > 5000)) ||
+  //     (height !== null && (!Number.isFinite(height) || height <= 0 || height > 5000)) ||
+  //     !Number.isFinite(quality) ||
+  //     quality < 1 ||
+  //     quality > 100
+  //   ) {
+  //     return resp.status(HttpStatus.BAD_REQUEST).json({ message: 'Invalid image parameters' });
+  //   }
+
+  //   // ---- 3. Deterministic output path ----
+  //   const outputFileName = buildOutputFileName(fileName, width, height, quality, lossless);
+  //   const outputPath = path.join(DESTINATION_COMPRESSED, outputFileName);
+
+  //   // ---- 4. FAST PATH: file already on disk → serve it ----
+  //   if (fs.existsSync(outputPath)) {
+  //     resp.setHeader('Content-Type', 'image/webp');
+  //     resp.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  //     return resp.sendFile(outputFileName, { root: DESTINATION_COMPRESSED });
+  //   }
+
+  //   // ---- 5. Input must exist ----
+  //   const inputPath = path.join(DESTINATION, fileName);
+  //   if (!fs.existsSync(inputPath)) {
+  //     return resp.status(HttpStatus.NOT_FOUND).json({ message: 'File not found' });
+  //   }
+
+  //   // ---- 6. Slow path: generate once, atomically ----
+  //   try {
+  //     await generateOnce(outputPath, async () => {
+  //       let image = sharp(inputPath);
+
+  //       if (width) {
+  //         image = image.resize({
+  //           width,
+  //           height: height ?? undefined,
+  //           fit: 'inside',
+  //         });
+  //       }
+
+  //       image = image.webp({ lossless, quality });
+
+  //       // Atomic write: temp file → rename. If the server dies mid-write,
+  //       // a partial file is never visible to fs.existsSync().
+  //       const tmpPath = `${outputPath}.${process.pid}.${Date.now()}.tmp`;
+  //       await image.toFile(tmpPath);
+  //       await fs.promises.rename(tmpPath, outputPath);
+
+  //       // Optional: record in DB for cleanup/analytics — see Part 2.
+  //       // Fire-and-forget, never blocks the response.
+  //       fs.promises
+  //         .stat(outputPath)
+  //         .then(stat =>
+  //           this.imageService
+  //             .recordCompressed({
+  //               filename: outputFileName,
+  //               originalName: fileName,
+  //               width,
+  //               height,
+  //               quality,
+  //               lossless,
+  //               size: stat.size,
+  //             })
+  //             .catch(e => console.warn('[compressed] record failed', e)),
+  //         )
+  //         .catch(() => {});
+  //     });
+
+  //     resp.setHeader('Content-Type', 'image/webp');
+  //     resp.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  //     resp.sendFile(outputFileName, { root: DESTINATION_COMPRESSED });
+  //   } catch (error) {
+  //     console.error('[compress] generation failed', error);
+  //     resp.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ error: 'Image processing failed' });
+  //   }
+  // }
 
   @Delete(':fileName')
   @Middleware([verifyToken, isAdmin])
