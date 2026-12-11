@@ -10,10 +10,10 @@ import { PaginationDTO } from '../core/lib/dto';
 @singleton()
 export class ImageService {
   private imageRepository: Repository<Image>;
-  private compressedRepository: Repository<CompressedImage>;
+  // private compressedRepository: Repository<CompressedImage>;
   constructor(dataSource: DataSource) {
     this.imageRepository = dataSource.getRepository(Image);
-    this.compressedRepository = dataSource.getRepository(CompressedImage);
+    // this.compressedRepository = dataSource.getRepository(CompressedImage);
   }
 
   async getImages(queryParams: ImageQueryDTO): Promise<PaginationDTO<Image>> {
