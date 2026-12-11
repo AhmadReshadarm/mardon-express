@@ -7,7 +7,9 @@ import sharp from 'sharp';
 
 sharp.cache(false);
 sharp.concurrency(1);
-
+process.on('unhandledRejection', reason => {
+  console.error('unhandledRejection', reason);
+});
 const controllerPaths = path.resolve(__dirname, './load-controllers.js');
 const { PORT } = process.env;
 
