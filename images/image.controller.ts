@@ -13,7 +13,7 @@ import axios from 'axios';
 import sharp, { ResizeOptions } from 'sharp';
 // import path from 'path';
 
-const generationLocks = new Map<string, Promise<void>>();
+// const generationLocks = new Map<string, Promise<void>>();
 
 // function generateOnce(outputPath: string, fn: () => Promise<void>): Promise<void> {
 //   const existing = generationLocks.get(outputPath);
