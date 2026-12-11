@@ -6,7 +6,7 @@ import { ImageDto } from './image.dto';
 import { DESTINATION, DESTINATION_COMPRESSED } from './config';
 import { Controller, Delete, Get, Middleware, Post } from '../core/decorators';
 import { createDestination, createDestinationCompressed } from './middlewares/create.destination';
-// import { isAdmin, isUser, verifyToken } from '../core/middlewares';
+import { isAdmin, isUser, verifyToken } from '../core/middlewares';
 import { HttpStatus } from '../core/lib/http-status';
 import fs from 'fs';
 import axios from 'axios';
@@ -18,7 +18,7 @@ export class ImageController {
   constructor(private imageService: ImageService) {}
 
   @Get()
-  // @Middleware([verifyToken, isAdmin])
+  @Middleware([verifyToken, isAdmin])
   async getImages(req: Request, resp: Response) {
     try {
       const images = await this.imageService.getImages(req.query as any);
@@ -29,7 +29,7 @@ export class ImageController {
   }
 
   @Get('editor')
-  // @Middleware([verifyToken, isAdmin])
+  @Middleware([verifyToken, isAdmin])
   async getImagesAll(req: Request, resp: Response) {
     try {
       const images = await this.imageService.getImages(req.query as any);
@@ -45,9 +45,9 @@ export class ImageController {
       resp.status(HttpStatus.INTERNAL_SERVER_ERROR).json(error.message);
     }
   }
-  //verifyToken, isUser,
+  //
   @Post()
-  @Middleware([createDestination, multer.array('files')])
+  @Middleware([verifyToken, isUser, createDestination, multer.array('files')])
   async uploadImages(req: Request, resp: Response) {
     const files: ImageDto[] = (req as any).files ?? [];
     const imagesConverted: ImageDto[] = [];
@@ -203,7 +203,7 @@ export class ImageController {
   }
 
   @Delete(':fileName')
-  // @Middleware([verifyToken, isAdmin])
+  @Middleware([verifyToken, isAdmin])
   async deleteImage(req: Request, resp: Response) {
     const { fileName } = req.params;
     let endpoints = [
