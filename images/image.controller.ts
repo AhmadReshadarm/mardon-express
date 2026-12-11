@@ -11,28 +11,28 @@ import { HttpStatus } from '../core/lib/http-status';
 import fs from 'fs';
 import axios from 'axios';
 import sharp, { ResizeOptions } from 'sharp';
-import path from 'path';
+// import path from 'path';
 
 const generationLocks = new Map<string, Promise<void>>();
 
-function generateOnce(outputPath: string, fn: () => Promise<void>): Promise<void> {
-  const existing = generationLocks.get(outputPath);
-  if (existing) return existing;
-  const p = fn().finally(() => generationLocks.delete(outputPath));
-  generationLocks.set(outputPath, p);
-  return p;
-}
+// function generateOnce(outputPath: string, fn: () => Promise<void>): Promise<void> {
+//   const existing = generationLocks.get(outputPath);
+//   if (existing) return existing;
+//   const p = fn().finally(() => generationLocks.delete(outputPath));
+//   generationLocks.set(outputPath, p);
+//   return p;
+// }
 
-function buildOutputFileName(
-  fileName: string,
-  width: number | null,
-  height: number | null,
-  quality: number,
-  lossless: boolean,
-): string {
-  const base = fileName.replace(/\.[^./\\]+$/, ''); // strip original extension
-  return `${base}-w${width ?? 0}-h${height ?? 0}-q${quality}-${lossless ? 'll' : 'l'}.webp`;
-}
+// function buildOutputFileName(
+//   fileName: string,
+//   width: number | null,
+//   height: number | null,
+//   quality: number,
+//   lossless: boolean,
+// ): string {
+//   const base = fileName.replace(/\.[^./\\]+$/, ''); // strip original extension
+//   return `${base}-w${width ?? 0}-h${height ?? 0}-q${quality}-${lossless ? 'll' : 'l'}.webp`;
+// }
 
 @singleton()
 @Controller('/images')
