@@ -1,6 +1,6 @@
 export { User } from './users/user.entity';
 export { Image } from './images/image.entity';
-export { CompressedImage } from './images/compressed-image.entity';
+// export { CompressedImage } from './images/compressed-image.entity';
 export { Subscribe, Mailing, DownloadRequest, DownloadFormat, DeviceType } from './mailer/';
 export { Review, Comment, ReactionComment, ReactionReview } from './reviews/';
 export { Question, QuestionComment, QuestionReactionComment, ReactionQuestion } from './questions';
