@@ -174,9 +174,9 @@ export class ImageController {
 
       let image = sharp(inputPath);
 
-      // Resize if width is provided
+      // Resize if width is provided // sharp.ResizeOptions
       if (width) {
-        const resizeOpts: sharp.ResizeOptions = { width: Number(width), fit: 'inside' };
+        const resizeOpts: any = { width: Number(width), fit: 'inside' };
         if (height) resizeOpts.height = Number(height);
         image = image.resize(resizeOpts);
       }
