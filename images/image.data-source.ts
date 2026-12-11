@@ -1,6 +1,5 @@
 import { DataSource } from 'typeorm';
 import { Image } from '../core/entities';
-// import { CompressedImage } from '../core/entities';
 
 const dataSource = new DataSource({
   type: 'mysql',
@@ -12,7 +11,7 @@ const dataSource = new DataSource({
   logging: true,
   synchronize: true,
   migrationsRun: false,
-  entities: [Image], //CompressedImage
+  entities: [Image],
 });
 
 export default dataSource;

@@ -10,29 +10,7 @@ import { isAdmin, isUser, verifyToken } from '../core/middlewares';
 import { HttpStatus } from '../core/lib/http-status';
 import fs from 'fs';
 import axios from 'axios';
-import sharp, { ResizeOptions } from 'sharp';
-// import path from 'path';
-
-// const generationLocks = new Map<string, Promise<void>>();
-
-// function generateOnce(outputPath: string, fn: () => Promise<void>): Promise<void> {
-//   const existing = generationLocks.get(outputPath);
-//   if (existing) return existing;
-//   const p = fn().finally(() => generationLocks.delete(outputPath));
-//   generationLocks.set(outputPath, p);
-//   return p;
-// }
-
-// function buildOutputFileName(
-//   fileName: string,
-//   width: number | null,
-//   height: number | null,
-//   quality: number,
-//   lossless: boolean,
-// ): string {
-//   const base = fileName.replace(/\.[^./\\]+$/, ''); // strip original extension
-//   return `${base}-w${width ?? 0}-h${height ?? 0}-q${quality}-${lossless ? 'll' : 'l'}.webp`;
-// }
+import sharp from 'sharp';
 
 @singleton()
 @Controller('/images')
@@ -79,36 +57,40 @@ export class ImageController {
       for (const image of files) {
         const sections = image.filename.split('.');
         const baseFilename = sections[0];
-        const webpPath = `./files/${baseFilename}.webp`;
+        const webpPath = `./files/${baseFilename}.webp`; // Path for the converted WebP image
 
         const conversionPromise = sharp(image.path)
           .webp({ lossless: false })
           .toFile(webpPath)
           .then(() => {
             imagesConverted.push({
-              filename: `${baseFilename}.webp`,
+              filename: `${baseFilename}.webp`, // Store the WebP filename
               originalname: image.originalname,
-              mimetype: 'image/webp',
-              size: fs.statSync(webpPath).size,
+              mimetype: 'image/webp', // Update mimetype
+              size: fs.statSync(webpPath).size, // Get the size of the converted file
             });
+            // Optionally, you can delete the original file here if you don't need it
             fs.unlinkSync(image.path!);
           })
           .catch(error => {
             console.error(`Error converting ${image.originalname}:`, error);
-
-            throw error;
+            // If one conversion fails, you might want to handle it (e.g., remove from processing)
+            // For this example, we'll let the Promise.all reject if any fail.
+            throw error; // Re-throw the error to reject the promise
           });
 
         conversionPromises.push(conversionPromise);
       }
 
-      await Promise.all(conversionPromises);
+      await Promise.all(conversionPromises); // Wait for all conversions (and optional deletions) to complete successfully
       await this.imageService.uploadImages(imagesConverted);
-      resp.json(imagesConverted.map(img => img.filename));
+      resp.json(imagesConverted.map(img => img.filename)); // Respond with the WebP filenames
     } catch (error) {
       console.error('Image upload process failed:', error);
       resp.status(HttpStatus.INTERNAL_SERVER_ERROR).json(error);
     } finally {
+      // Optional: Clean up any remaining original files if an error occurred
+      // This might be necessary depending on your error handling strategy.
       for (const image of files) {
         if (fs.existsSync(image.path!)) {
           fs.unlinkSync(image.path!);
@@ -177,7 +159,7 @@ export class ImageController {
   //     resp.status(HttpStatus.INTERNAL_SERVER_ERROR).json(error);
   //   }
   // }
-  // ==========================================================================================================
+
   @Get('compress/:fileName')
   @Middleware([createDestinationCompressed])
   async getCompressedImage(req: Request, resp: Response) {
@@ -194,7 +176,7 @@ export class ImageController {
 
       // Resize if width is provided
       if (width) {
-        const resizeOpts: ResizeOptions = { width: Number(width), fit: 'inside' };
+        const resizeOpts: sharp.ResizeOptions = { width: Number(width), fit: 'inside' };
         if (height) resizeOpts.height = Number(height);
         image = image.resize(resizeOpts);
       }
@@ -219,100 +201,6 @@ export class ImageController {
       resp.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ error: 'Image processing failed' });
     }
   }
-  // ==================================================================================================================
-
-  // @Get('compress/:fileName')
-  // @Middleware([createDestinationCompressed])
-  // async getCompressedImage(req: Request, resp: Response) {
-  //   const { fileName } = req.params;
-
-  //   // ---- 1. Sanitize filename (path-traversal guard) ----
-  //   if (!fileName || /[/\\]|\.\./.test(fileName)) {
-  //     return resp.status(HttpStatus.BAD_REQUEST).json({ message: 'Invalid file name' });
-  //   }
-
-  //   // ---- 2. Parse and normalize params ----
-  //   const width = req.query.width ? Number(req.query.width) : null;
-  //   const height = req.query.height ? Number(req.query.height) : null;
-  //   const quality = req.query.qlty ? Number(req.query.qlty) : 75;
-  //   const lossless = req.query.lossless === 'true';
-
-  //   if (
-  //     (width !== null && (!Number.isFinite(width) || width <= 0 || width > 5000)) ||
-  //     (height !== null && (!Number.isFinite(height) || height <= 0 || height > 5000)) ||
-  //     !Number.isFinite(quality) ||
-  //     quality < 1 ||
-  //     quality > 100
-  //   ) {
-  //     return resp.status(HttpStatus.BAD_REQUEST).json({ message: 'Invalid image parameters' });
-  //   }
-
-  //   // ---- 3. Deterministic output path ----
-  //   const outputFileName = buildOutputFileName(fileName, width, height, quality, lossless);
-  //   const outputPath = path.join(DESTINATION_COMPRESSED, outputFileName);
-
-  //   // ---- 4. FAST PATH: file already on disk → serve it ----
-  //   if (fs.existsSync(outputPath)) {
-  //     resp.setHeader('Content-Type', 'image/webp');
-  //     resp.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-  //     return resp.sendFile(outputFileName, { root: DESTINATION_COMPRESSED });
-  //   }
-
-  //   // ---- 5. Input must exist ----
-  //   const inputPath = path.join(DESTINATION, fileName);
-  //   if (!fs.existsSync(inputPath)) {
-  //     return resp.status(HttpStatus.NOT_FOUND).json({ message: 'File not found' });
-  //   }
-
-  //   // ---- 6. Slow path: generate once, atomically ----
-  //   try {
-  //     await generateOnce(outputPath, async () => {
-  //       let image = sharp(inputPath);
-
-  //       if (width) {
-  //         image = image.resize({
-  //           width,
-  //           height: height ?? undefined,
-  //           fit: 'inside',
-  //         });
-  //       }
-
-  //       image = image.webp({ lossless, quality });
-
-  //       // Atomic write: temp file → rename. If the server dies mid-write,
-  //       // a partial file is never visible to fs.existsSync().
-  //       const tmpPath = `${outputPath}.${process.pid}.${Date.now()}.tmp`;
-  //       await image.toFile(tmpPath);
-  //       await fs.promises.rename(tmpPath, outputPath);
-
-  //       // Optional: record in DB for cleanup/analytics — see Part 2.
-  //       // Fire-and-forget, never blocks the response.
-  //       fs.promises
-  //         .stat(outputPath)
-  //         .then(stat =>
-  //           this.imageService
-  //             .recordCompressed({
-  //               filename: outputFileName,
-  //               originalName: fileName,
-  //               width,
-  //               height,
-  //               quality,
-  //               lossless,
-  //               size: stat.size,
-  //             })
-  //             .catch(e => console.warn('[compressed] record failed', e)),
-  //         )
-  //         .catch(() => {});
-  //     });
-
-  //     resp.setHeader('Content-Type', 'image/webp');
-  //     resp.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-  //     resp.sendFile(outputFileName, { root: DESTINATION_COMPRESSED });
-  //   } catch (error) {
-  //     console.error('[compress] generation failed', error);
-  //     resp.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ error: 'Image processing failed' });
-  //   }
-  // }
 
   @Delete(':fileName')
   @Middleware([verifyToken, isAdmin])
