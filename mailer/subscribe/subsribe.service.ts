@@ -1,6 +1,8 @@
 import { singleton } from 'tsyringe';
 import { DataSource, Equal, Repository } from 'typeorm';
 import { Subscribe, DownloadRequest } from '../../core/entities';
+import { PaginationDTO } from '../../core/lib/dto';
+import { LeadQueryDTO } from 'mailer/mailer.dtos';
 // import { DownloadRequest } from 'core/entities/mailer';
 
 @singleton()
@@ -51,15 +53,23 @@ export class SubsribeService {
     return this.downloadRequestRepository.save(entity);
   }
 
-  async getDownloadRequests(opts?: {
-    limit?: number;
-    offset?: number;
-  }): Promise<{ rows: DownloadRequest[]; count: number }> {
-    const [rows, count] = await this.downloadRequestRepository.findAndCount({
-      order: { createdAt: 'DESC' },
-      take: opts?.limit ?? 500,
-      skip: opts?.offset ?? 0,
-    });
-    return { rows, count };
+  async getDownloadRequests(queryParams: LeadQueryDTO): Promise<PaginationDTO<DownloadRequest>> {
+    const { sortBy = 'id', orderBy = 'DESC', offset = 0, limit = 10 } = queryParams;
+    const queryBUilder = await this.downloadRequestRepository.createQueryBuilder('downloadRequest');
+    const downlaodRequests = await queryBUilder
+      .orderBy(`downloadRequest.${sortBy}`, orderBy)
+      .skip(offset)
+      .take(limit)
+      .getMany();
+    return {
+      rows: downlaodRequests,
+      length: await queryBUilder.getCount(),
+    };
+    // const [rows, count] = await this.downloadRequestRepository.findAndCount({
+    //   order: { createdAt: 'DESC' },
+    //   take: opts?.limit ?? 500,
+    //   skip: opts?.offset ?? 0,
+    // });
+    // return { rows, count };
   }
 }

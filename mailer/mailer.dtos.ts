@@ -4,3 +4,10 @@ export interface MailOptionsDTO {
   html: string;
   attachments?: any;
 }
+
+export interface LeadQueryDTO {
+  readonly sortBy?: string;
+  readonly orderBy?: 'DESC' | 'ASC';
+  readonly offset?: number;
+  readonly limit?: number;
+}

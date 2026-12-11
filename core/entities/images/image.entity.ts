@@ -5,7 +5,7 @@ export class Image {
   @PrimaryGeneratedColumn()
   id: string;
 
-  @Column({ unique: true} )
+  @Column({ unique: true })
   filename: string;
 
   @Column()
@@ -17,7 +17,7 @@ export class Image {
   @Column()
   size: number;
 
-  constructor(args?: { filename: string, originalName: string,  mimeType: string, size: number }) {
+  constructor(args?: { filename: string; originalName: string; mimeType: string; size: number }) {
     if (args) {
       this.filename = args.filename;
       this.originalName = args.originalName;

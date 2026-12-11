@@ -1,17 +1,18 @@
-import { DataSource } from "typeorm"
+import { DataSource } from 'typeorm';
 import { Image } from '../core/entities';
+import { CompressedImage } from '../core/entities';
 
 const dataSource = new DataSource({
-    type: "mysql",
-    host: process.env.MYSQL_HOST ?? 'localhost',
-    port: 3306,
-    username: "root",
-    password: process.env.MYSQL_ROOT_PASSWORD,
-    database: process.env.MYSQL_DATABASE,
-    logging: true,
-    synchronize: true,
-    migrationsRun: false,
-    entities: [Image],
+  type: 'mysql',
+  host: process.env.MYSQL_HOST ?? 'localhost',
+  port: 3306,
+  username: 'root',
+  password: process.env.MYSQL_ROOT_PASSWORD,
+  database: process.env.MYSQL_DATABASE,
+  logging: true,
+  synchronize: true,
+  migrationsRun: false,
+  entities: [Image, CompressedImage],
 });
 
 export default dataSource;
