@@ -10,7 +10,7 @@ import { isAdmin, isUser, verifyToken } from '../core/middlewares';
 import { HttpStatus } from '../core/lib/http-status';
 import fs from 'fs';
 import axios from 'axios';
-import sharp from 'sharp';
+import sharp, { ResizeOptions } from 'sharp';
 
 @singleton()
 @Controller('/images')
@@ -116,91 +116,91 @@ export class ImageController {
     }
   }
 
-  @Get('compress/:fileName')
-  @Middleware([createDestinationCompressed])
-  async getCompressedImage(req: Request, resp: Response) {
-    const { fileName } = req.params;
-    const { qlty, width, height, lossless } = req.query;
-
-    try {
-      if (!fs.existsSync(`${DESTINATION}/${fileName}`)) {
-        resp.status(HttpStatus.NOT_FOUND).json({ message: 'the file your looking for does not exist' });
-        return;
-      }
-
-      const webp = await sharp(`${DESTINATION}/${fileName}`);
-      if (width && height) {
-        webp
-          .webp({ lossless: Boolean(lossless), quality: Number(qlty) })
-          .resize(Number(width), Number(height), { fit: 'inside' })
-          .toFile(`${DESTINATION_COMPRESSED}/thumbnail-${fileName}`)
-          .then(() => {
-            resp.setHeader('content-Type', 'image/webp');
-            resp.setHeader('Cache-Control', 'public, max-age=31536000');
-            resp.sendFile(`thumbnail-${fileName}`, { root: DESTINATION_COMPRESSED });
-          })
-          .catch(error => {
-            console.log(error);
-          });
-        return;
-      }
-      webp
-        .webp({ lossless: false, quality: Number(qlty) })
-        .toFile(`${DESTINATION_COMPRESSED}/${fileName}`)
-        .then(() => {
-          resp.setHeader('content-Type', 'image/webp');
-          resp.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-          resp.sendFile(fileName, { root: DESTINATION_COMPRESSED });
-        })
-        .catch(error => {
-          console.log(error);
-        });
-    } catch (error: any) {
-      resp.status(HttpStatus.INTERNAL_SERVER_ERROR).json(error);
-    }
-  }
-
   // @Get('compress/:fileName')
   // @Middleware([createDestinationCompressed])
   // async getCompressedImage(req: Request, resp: Response) {
-  //   const { qlty, width, height, lossless } = req.query;
   //   const { fileName } = req.params;
+  //   const { qlty, width, height, lossless } = req.query;
 
   //   try {
-  //     const inputPath = `${DESTINATION}/${fileName}`;
-  //     if (!fs.existsSync(inputPath)) {
-  //       return resp.status(HttpStatus.NOT_FOUND).json({ message: 'File not found' });
+  //     if (!fs.existsSync(`${DESTINATION}/${fileName}`)) {
+  //       resp.status(HttpStatus.NOT_FOUND).json({ message: 'the file your looking for does not exist' });
+  //       return;
   //     }
 
-  //     let image = sharp(inputPath);
-
-  //     // Resize if width is provided // sharp.ResizeOptions
-  //     if (width) {
-  //       const resizeOpts: any = { width: Number(width), fit: 'inside' };
-  //       if (height) resizeOpts.height = Number(height);
-  //       image = image.resize(resizeOpts);
+  //     const webp = await sharp(`${DESTINATION}/${fileName}`);
+  //     if (width && height) {
+  //       webp
+  //         .webp({ lossless: Boolean(lossless), quality: Number(qlty) })
+  //         .resize(Number(width), Number(height), { fit: 'inside' })
+  //         .toFile(`${DESTINATION_COMPRESSED}/thumbnail-${fileName}`)
+  //         .then(() => {
+  //           resp.setHeader('content-Type', 'image/webp');
+  //           resp.setHeader('Cache-Control', 'public, max-age=31536000');
+  //           resp.sendFile(`thumbnail-${fileName}`, { root: DESTINATION_COMPRESSED });
+  //         })
+  //         .catch(error => {
+  //           console.log(error);
+  //         });
+  //       return;
   //     }
-
-  //     // Convert to WebP with given quality
-  //     image = image.webp({
-  //       lossless: Boolean(lossless),
-  //       quality: Number(qlty) || 75,
-  //     });
-
-  //     // Save to compressed folder (you might want a unique name per size)
-  //     const outputFileName = width ? `w${width}-${fileName}` : fileName; //`thumbnail-${fileName}`;
-  //     const outputPath = `${DESTINATION_COMPRESSED}/${outputFileName}`;
-
-  //     await image.toFile(outputPath);
-
-  //     resp.setHeader('Content-Type', 'image/webp');
-  //     resp.setHeader('Cache-Control', 'public, max-age=31536000');
-  //     resp.sendFile(outputFileName, { root: DESTINATION_COMPRESSED });
-  //   } catch (error) {
-  //     console.error(error);
-  //     resp.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ error: 'Image processing failed' });
+  //     webp
+  //       .webp({ lossless: false, quality: Number(qlty) })
+  //       .toFile(`${DESTINATION_COMPRESSED}/${fileName}`)
+  //       .then(() => {
+  //         resp.setHeader('content-Type', 'image/webp');
+  //         resp.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  //         resp.sendFile(fileName, { root: DESTINATION_COMPRESSED });
+  //       })
+  //       .catch(error => {
+  //         console.log(error);
+  //       });
+  //   } catch (error: any) {
+  //     resp.status(HttpStatus.INTERNAL_SERVER_ERROR).json(error);
   //   }
   // }
+
+  @Get('compress/:fileName')
+  @Middleware([createDestinationCompressed])
+  async getCompressedImage(req: Request, resp: Response) {
+    const { qlty, width, height, lossless } = req.query;
+    const { fileName } = req.params;
+
+    try {
+      const inputPath = `${DESTINATION}/${fileName}`;
+      if (!fs.existsSync(inputPath)) {
+        return resp.status(HttpStatus.NOT_FOUND).json({ message: 'File not found' });
+      }
+
+      let image = sharp(inputPath);
+
+      // Resize if width is provided // sharp.ResizeOptions
+      if (width) {
+        const resizeOpts: ResizeOptions = { width: Number(width), fit: 'inside' };
+        if (height) resizeOpts.height = Number(height);
+        image = image.resize(resizeOpts);
+      }
+
+      // Convert to WebP with given quality
+      image = image.webp({
+        lossless: Boolean(lossless),
+        quality: Number(qlty) || 75,
+      });
+
+      // Save to compressed folder (you might want a unique name per size)
+      const outputFileName = width ? `w${width}-${fileName}` : fileName; //`thumbnail-${fileName}`;
+      const outputPath = `${DESTINATION_COMPRESSED}/${outputFileName}`;
+
+      await image.toFile(outputPath);
+
+      resp.setHeader('Content-Type', 'image/webp');
+      resp.setHeader('Cache-Control', 'public, max-age=31536000');
+      resp.sendFile(outputFileName, { root: DESTINATION_COMPRESSED });
+    } catch (error) {
+      console.error(error);
+      resp.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ error: 'Image processing failed' });
+    }
+  }
 
   @Delete(':fileName')
   @Middleware([verifyToken, isAdmin])
