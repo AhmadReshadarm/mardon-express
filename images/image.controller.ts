@@ -544,4 +544,50 @@ export class ImageController {
       resp.status(HttpStatus.INTERNAL_SERVER_ERROR).json(`${error?.message ?? error}`);
     }
   }
+
+  // ---- list every compressed variant (admin) -----------------------------
+  @Get('compressed')
+  @Middleware([verifyToken, isAdmin])
+  async getAllCompressed(req: Request, resp: Response) {
+    try {
+      const offset = Number(req.query.offset ?? 0);
+      const limit = Math.min(Number(req.query.limit ?? 5000), 20000);
+      const result = await this.imageService.getCompressedImages({
+        offset,
+        limit,
+      });
+      resp.status(HttpStatus.OK).json(result);
+    } catch (error: any) {
+      resp.status(HttpStatus.INTERNAL_SERVER_ERROR).json(error.message);
+    }
+  }
+
+  // ---- list variants of a single original (admin) ------------------------
+  @Get(':fileName/compressed')
+  @Middleware([verifyToken, isAdmin])
+  async getCompressedByOriginal(req: Request, resp: Response) {
+    const { fileName } = req.params;
+    if (!isSafeFileName(fileName)) {
+      return resp.status(HttpStatus.BAD_REQUEST).json({ message: 'Invalid file name' });
+    }
+    try {
+      const rows = await this.imageService.getCompressedByOriginal(fileName);
+      resp.status(HttpStatus.OK).json(rows);
+    } catch (error: any) {
+      resp.status(HttpStatus.INTERNAL_SERVER_ERROR).json(error.message);
+    }
+  }
+
+  // ---- delete one compressed variant (admin) -----------------------------
+  @Delete('compressed/:id')
+  @Middleware([verifyToken, isAdmin])
+  async deleteCompressed(req: Request, resp: Response) {
+    const { id } = req.params;
+    try {
+      await this.imageService.removeCompressed(id);
+      resp.status(HttpStatus.OK).json({ success: true, id });
+    } catch (error: any) {
+      resp.status(HttpStatus.INTERNAL_SERVER_ERROR).json(error.message);
+    }
+  }
 }

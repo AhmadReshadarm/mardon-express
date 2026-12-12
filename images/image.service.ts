@@ -220,4 +220,15 @@ export class ImageService {
     // 3) DB row
     return this.imageRepository.remove(image);
   }
+
+  async removeCompressed(id: string): Promise<CompressedImage> {
+    const row = await this.compressedRepository.findOneOrFail({ where: { id } });
+    try {
+      await fs.promises.unlink(path.join(DESTINATION_COMPRESSED, row.filename));
+    } catch {
+      /* file already gone — still drop the row */
+    }
+    await this.compressedRepository.remove(row);
+    return row;
+  }
 }
