@@ -494,6 +494,18 @@ export class ImageController {
     }
   }
 
+  // ---- list every compressed variant (admin) -----------------------------
+  @Get('compressed')
+  @Middleware([verifyToken, isAdmin])
+  async getAllCompressed(req: Request, resp: Response) {
+    try {
+      const result = await this.imageService.getCompressedImages(req.query as any);
+      resp.status(HttpStatus.OK).json(result);
+    } catch (error: any) {
+      resp.status(HttpStatus.INTERNAL_SERVER_ERROR).json(error.message);
+    }
+  }
+
   // ---- single original (served last — wildcard route) --------------------
   @Get(':fileName')
   async getImage(req: Request, resp: Response) {
@@ -542,23 +554,6 @@ export class ImageController {
       resp.status(HttpStatus.OK).json(removed);
     } catch (error: any) {
       resp.status(HttpStatus.INTERNAL_SERVER_ERROR).json(`${error?.message ?? error}`);
-    }
-  }
-
-  // ---- list every compressed variant (admin) -----------------------------
-  @Get('compressed')
-  @Middleware([verifyToken, isAdmin])
-  async getAllCompressed(req: Request, resp: Response) {
-    try {
-      const offset = Number(req.query.offset ?? 0);
-      const limit = Math.min(Number(req.query.limit ?? 5000), 20000);
-      const result = await this.imageService.getCompressedImages({
-        offset,
-        limit,
-      });
-      resp.status(HttpStatus.OK).json(result);
-    } catch (error: any) {
-      resp.status(HttpStatus.INTERNAL_SERVER_ERROR).json(error.message);
     }
   }
 

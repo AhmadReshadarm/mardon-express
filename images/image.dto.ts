@@ -16,3 +16,10 @@ export interface ImageQueryDTO {
   readonly limit?: number;
   readonly offset?: number;
 }
+
+export interface CompressedImageQueryDTO {
+  readonly sortBy?: string;
+  readonly orderBy?: 'DESC' | 'ASC';
+  readonly limit?: number;
+  readonly offset?: number;
+}

@@ -77,7 +77,7 @@ import { DataSource, Repository } from 'typeorm';
 import fs from 'fs';
 import path from 'path';
 import { Image, CompressedImage } from '../core/entities';
-import { ImageDto, ImageQueryDTO } from './image.dto';
+import { CompressedImageQueryDTO, ImageDto, ImageQueryDTO } from './image.dto';
 import { PaginationDTO } from '../core/lib/dto';
 import { DESTINATION, DESTINATION_COMPRESSED } from './config';
 
@@ -172,13 +172,14 @@ export class ImageService {
   }
 
   async getCompressedImages(
-    page: { offset?: number; limit?: number } = {},
+    queryParams: CompressedImageQueryDTO,
   ): Promise<{ rows: CompressedImage[]; length: number }> {
-    const [rows, length] = await this.compressedRepository.findAndCount({
-      order: { createdAt: 'DESC' },
-      take: page.limit ?? 50,
-      skip: page.offset ?? 0,
-    });
+    const { sortBy = 'id', orderBy = 'DESC', offset = 0, limit = 5000 } = queryParams;
+    const queryBuilder = await this.compressedRepository.createQueryBuilder('compressedImage');
+    queryBuilder.orderBy(`compressedImage.${sortBy}`, orderBy).skip(offset).take(limit);
+    const rows = await queryBuilder.getMany();
+    const length = await queryBuilder.getCount();
+
     return { rows, length };
   }
 
