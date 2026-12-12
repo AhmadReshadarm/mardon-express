@@ -76,6 +76,24 @@ export class SubscribeController {
   //   }
   // }
 
+  // ---------- NEW: list download leads (admin) ----------
+  @Get('download-requests')
+  @Middleware([verifyToken, isAdmin])
+  async getDownloadRequests(req: Request, resp: Response) {
+    try {
+      const limit = Number(req.query.limit) || 500;
+      const offset = Number(req.query.offset) || 0;
+      const result = await this.subscribeService.getDownloadRequests({
+        limit,
+        offset,
+      });
+
+      resp.status(HttpStatus.OK).json(result);
+    } catch (error) {
+      resp.status(HttpStatus.INTERNAL_SERVER_ERROR).json(error);
+    }
+  }
+
   @Get(':mail')
   @Middleware([verifyToken, isUser])
   async getSubscriberById(req: Request, resp: Response) {
@@ -145,23 +163,6 @@ export class SubscribeController {
       await validation(lead);
       const created = await this.subscribeService.createDownloadRequest(lead);
       resp.status(HttpStatus.CREATED).json(created);
-    } catch (error) {
-      resp.status(HttpStatus.INTERNAL_SERVER_ERROR).json(error);
-    }
-  }
-
-  // ---------- NEW: list download leads (admin) ----------
-  @Get('download-requests')
-  @Middleware([verifyToken, isAdmin])
-  async getDownloadRequests(req: Request, resp: Response) {
-    try {
-      const limit = Number(req.query.limit) || 500;
-      const offset = Number(req.query.offset) || 0;
-      const result = await this.subscribeService.getDownloadRequests({
-        limit,
-        offset,
-      });
-      resp.status(HttpStatus.OK).json(result);
     } catch (error) {
       resp.status(HttpStatus.INTERNAL_SERVER_ERROR).json(error);
     }
