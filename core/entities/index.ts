@@ -1,5 +1,6 @@
 export { User } from './users/user.entity';
-export { Image } from './images/image.entity';
+// export { Image } from './images/image.entity';
+export { Image, CompressedImage } from './images';
 export { Subscribe, Mailing, DownloadRequest, DownloadFormat, DeviceType } from './mailer/';
 export { Review, Comment, ReactionComment, ReactionReview } from './reviews/';
 export { Question, QuestionComment, QuestionReactionComment, ReactionQuestion } from './questions';
