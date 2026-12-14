@@ -81,12 +81,7 @@ export class SubscribeController {
   @Middleware([verifyToken, isAdmin])
   async getDownloadRequests(req: Request, resp: Response) {
     try {
-      const limit = Number(req.query.limit) || 500;
-      const offset = Number(req.query.offset) || 0;
-      const result = await this.subscribeService.getDownloadRequests({
-        limit,
-        offset,
-      });
+      const result = await this.subscribeService.getDownloadRequests(req.query);
 
       resp.status(HttpStatus.OK).json(result);
     } catch (error) {
