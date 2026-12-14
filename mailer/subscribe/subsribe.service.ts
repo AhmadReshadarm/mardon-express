@@ -1,6 +1,6 @@
 import { singleton } from 'tsyringe';
 import { DataSource, Equal, Repository } from 'typeorm';
-import { Subscribe, DownloadRequest } from '../../core/entities';
+import { Subscribe, DownloadRequest, DownloadCall } from '../../core/entities';
 import { PaginationDTO } from '../../core/lib/dto';
 import { LeadQueryDTO } from 'mailer/mailer.dtos';
 // import { DownloadRequest } from 'core/entities/mailer';
@@ -9,10 +9,12 @@ import { LeadQueryDTO } from 'mailer/mailer.dtos';
 export class SubsribeService {
   private subscribeRepository: Repository<Subscribe>;
   private downloadRequestRepository: Repository<DownloadRequest>;
+  private downloadCallRepository: Repository<DownloadCall>;
 
   constructor(dataSource: DataSource) {
     this.subscribeRepository = dataSource.getRepository(Subscribe);
     this.downloadRequestRepository = dataSource.getRepository(DownloadRequest);
+    this.downloadCallRepository = dataSource.getRepository(DownloadCall);
   }
 
   async getSubscribers() {
@@ -65,11 +67,29 @@ export class SubsribeService {
       rows: downlaodRequests,
       length: await queryBUilder.getCount(),
     };
-    // const [rows, count] = await this.downloadRequestRepository.findAndCount({
-    //   order: { createdAt: 'DESC' },
-    //   take: opts?.limit ?? 500,
-    //   skip: opts?.offset ?? 0,
-    // });
-    // return { rows, count };
+  }
+
+  // ---- call CRUD ----
+  async createDownloadCall(requestId: string, data: Partial<DownloadCall>): Promise<DownloadCall> {
+    await this.downloadRequestRepository.findOneOrFail({
+      where: { id: requestId },
+    });
+    const call = new DownloadCall({ ...data, downloadRequestId: requestId });
+    return this.downloadCallRepository.save(call);
+  }
+
+  async updateDownloadCall(callId: string, data: Partial<DownloadCall>): Promise<DownloadCall> {
+    const call = await this.downloadCallRepository.findOneOrFail({
+      where: { id: callId },
+    });
+    Object.assign(call, data);
+    return this.downloadCallRepository.save(call);
+  }
+
+  async deleteDownloadCall(callId: string): Promise<DownloadCall> {
+    const call = await this.downloadCallRepository.findOneOrFail({
+      where: { id: callId },
+    });
+    return this.downloadCallRepository.remove(call);
   }
 }

@@ -1,5 +1,5 @@
 import { DataSource } from 'typeorm';
-import { DownloadRequest, Mailing, Subscribe } from '../core/entities';
+import { DownloadRequest, DownloadCall, Mailing, Subscribe } from '../core/entities';
 
 const dataSource = new DataSource({
   type: 'mysql',
@@ -11,7 +11,7 @@ const dataSource = new DataSource({
   logging: true,
   synchronize: true,
   migrationsRun: false,
-  entities: [Subscribe, Mailing, DownloadRequest],
+  entities: [Subscribe, Mailing, DownloadRequest, DownloadCall],
 });
 
 export default dataSource;

@@ -1,5 +1,7 @@
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { IsNotEmpty, IsOptional, IsString, Matches } from 'class-validator';
+import { OneToMany } from 'typeorm';
+import { DownloadCall } from './download-call.entity';
 
 export type DownloadFormat = 'excel' | 'pdf' | 'price-list';
 export type DeviceType = 'mobile' | 'tablet' | 'desktop' | 'unknown';
@@ -57,6 +59,9 @@ export class DownloadRequest {
 
   @UpdateDateColumn()
   updatedAt: Date;
+
+  @OneToMany(() => DownloadCall, call => call.downloadRequest)
+  calls: DownloadCall[];
 
   constructor(args?: Partial<DownloadRequest>) {
     if (args) Object.assign(this, args);

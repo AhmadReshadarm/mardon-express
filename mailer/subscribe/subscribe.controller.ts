@@ -1,10 +1,10 @@
 import { Request, Response } from 'express';
 import { singleton } from 'tsyringe';
 import { SubsribeService } from './subsribe.service';
-import { Controller, Delete, Get, Middleware, Post } from '../../core/decorators';
+import { Controller, Delete, Get, Middleware, Post, Put } from '../../core/decorators';
 import { HttpStatus } from '../../core/lib/http-status';
 import { validation } from '../../core/lib/validator';
-import { DownloadRequest, Subscribe } from '../../core/entities';
+import { DownloadCall, DownloadRequest, Subscribe } from '../../core/entities';
 import { isAdmin, isUser, sendDownloadLeadLimiter, verifyToken } from '../../core/middlewares';
 import { MailingService } from '../mailing/mailing.service';
 import { sendAdminEmailToCallLimiter } from '../rate.limite';
@@ -76,7 +76,39 @@ export class SubscribeController {
   //   }
   // }
 
-  // ---------- NEW: list download leads (admin) ----------
+  @Put('download-calls/:callId')
+  @Middleware([verifyToken, isAdmin])
+  async updateDownloadCall(req: Request, resp: Response) {
+    try {
+      const { callId } = req.params;
+      const body = req.body ?? {};
+      const data: Partial<DownloadCall> = {};
+      if (body.calledAt !== undefined) data.calledAt = new Date(body.calledAt);
+      if (body.pickedUp !== undefined) data.pickedUp = Boolean(body.pickedUp);
+      if (body.durationSeconds !== undefined) data.durationSeconds = Number(body.durationSeconds) || 0;
+      if (body.customerResponse !== undefined) data.customerResponse = body.customerResponse ?? null;
+      if (body.note !== undefined) data.note = body.note ?? null;
+      if (body.saleSuccessful !== undefined) data.saleSuccessful = Boolean(body.saleSuccessful);
+
+      const call = await this.subscribeService.updateDownloadCall(callId, data);
+      resp.status(HttpStatus.OK).json(call);
+    } catch (error) {
+      resp.status(HttpStatus.INTERNAL_SERVER_ERROR).json(error);
+    }
+  }
+
+  @Delete('download-calls/:callId')
+  @Middleware([verifyToken, isAdmin])
+  async deleteDownloadCall(req: Request, resp: Response) {
+    try {
+      const { callId } = req.params;
+      await this.subscribeService.deleteDownloadCall(callId);
+      resp.status(HttpStatus.OK).json({ success: true, id: callId });
+    } catch (error) {
+      resp.status(HttpStatus.INTERNAL_SERVER_ERROR).json(error);
+    }
+  }
+
   @Get('download-requests')
   @Middleware([verifyToken, isAdmin])
   async getDownloadRequests(req: Request, resp: Response) {
