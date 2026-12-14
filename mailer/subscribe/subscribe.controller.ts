@@ -76,6 +76,26 @@ export class SubscribeController {
   //   }
   // }
 
+  @Post('download-requests/:requestId/calls')
+  @Middleware([verifyToken, isAdmin])
+  async createDownloadCall(req: Request, resp: Response) {
+    try {
+      const { requestId } = req.params;
+      const body = req.body ?? {};
+      const call = await this.subscribeService.createDownloadCall(requestId, {
+        calledAt: body.calledAt ? new Date(body.calledAt) : new Date(),
+        pickedUp: Boolean(body.pickedUp),
+        durationSeconds: Number(body.durationSeconds) || 0,
+        customerResponse: body.customerResponse ?? null,
+        note: body.note ?? null,
+        saleSuccessful: Boolean(body.saleSuccessful),
+      });
+      resp.status(HttpStatus.CREATED).json(call);
+    } catch (error) {
+      resp.status(HttpStatus.INTERNAL_SERVER_ERROR).json(error);
+    }
+  }
+
   @Put('download-calls/:callId')
   @Middleware([verifyToken, isAdmin])
   async updateDownloadCall(req: Request, resp: Response) {
