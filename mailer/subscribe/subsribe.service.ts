@@ -57,7 +57,9 @@ export class SubsribeService {
 
   async getDownloadRequests(queryParams: LeadQueryDTO): Promise<PaginationDTO<DownloadRequest>> {
     const { sortBy = 'id', orderBy = 'DESC', offset = 0, limit = 10 } = queryParams;
-    const queryBUilder = await this.downloadRequestRepository.createQueryBuilder('downloadRequest');
+    const queryBUilder = await this.downloadRequestRepository
+      .createQueryBuilder('downloadRequest')
+      .leftJoinAndSelect('downloadRequest.downloadCall', 'downloadCall');
     const downlaodRequests = await queryBUilder
       .orderBy(`downloadRequest.${sortBy}`, orderBy)
       .skip(offset)
