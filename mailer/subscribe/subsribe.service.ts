@@ -59,7 +59,7 @@ export class SubsribeService {
     const { sortBy = 'id', orderBy = 'DESC', offset = 0, limit = 10 } = queryParams;
     const queryBUilder = await this.downloadRequestRepository
       .createQueryBuilder('downloadRequest')
-      .leftJoinAndSelect('downloadRequest.downloadCall', 'downloadCall');
+      .leftJoinAndSelect('downloadRequest.calls', 'calls');
     const downlaodRequests = await queryBUilder
       .orderBy(`downloadRequest.${sortBy}`, orderBy)
       .skip(offset)
