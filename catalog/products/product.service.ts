@@ -442,27 +442,115 @@ export class ProductService {
       });
   }
 
+  // async getProductsPriceRange(
+  //   queryParams: ProductQueryDTO,
+  // ): Promise<{ minPrice: number; maxPrice: number } | undefined> {
+  //   const { name, parent, categories } = queryParams;
+  //   const queryBuilder = await this.productRepository
+  //     .createQueryBuilder('product')
+  //     .leftJoinAndSelect('product.category', 'category')
+  //     .leftJoinAndSelect('product.productVariants', 'productVariant')
+  //     .leftJoinAndSelect('category.parent', 'categoryParent');
+
+  //   if (name) {
+  //     queryBuilder.andWhere('product.name LIKE :name', { name: `%${name}%` });
+  //   }
+  //   if (parent) {
+  //     queryBuilder.andWhere('categoryParent.url = :parent', { parent: parent });
+  //   }
+  //   if (categories) {
+  //     queryBuilder.andWhere('category.url IN (:...categories)', { categories: categories });
+  //   }
+  //   //  TODO add price rang based on tags, colors
+  //   return queryBuilder
+  //     .select('MIN(productVariant.price)', 'minPrice')
+  //     .addSelect('MAX(productVariant.price)', 'maxPrice')
+  //     .getRawOne();
+  // }
+
   async getProductsPriceRange(
     queryParams: ProductQueryDTO,
   ): Promise<{ minPrice: number; maxPrice: number } | undefined> {
-    const { name, parent, categories } = queryParams;
-    const queryBuilder = await this.productRepository
+    const { name, parent, categories, tags, colors, available, publish } = queryParams;
+
+    const qb = this.productRepository
       .createQueryBuilder('product')
-      .leftJoinAndSelect('product.category', 'category')
-      .leftJoinAndSelect('product.productVariants', 'productVariant')
-      .leftJoinAndSelect('category.parent', 'categoryParent');
+      // Use `leftJoin` (NOT `leftJoinAndSelect`): we only aggregate
+      // `productVariant.price`, so none of the joined columns need to be
+      // selected / hydrated. This is the "heavy data load" fix.
+      .leftJoin('product.productVariants', 'productVariant');
+
+    // ---- Product-level filters (must mirror ProductService.getProducts) ----
 
     if (name) {
-      queryBuilder.andWhere('product.name LIKE :name', { name: `%${name}%` });
+      const trimmedName = name.trim();
+      if (trimmedName) {
+        // Same keyword semantics as getProducts: per-keyword match across
+        // name / artical / keywords, AND across keywords.
+        const keywords = trimmedName.split(/\s+/).filter(k => k.length > 0);
+        keywords.forEach((kw, i) => {
+          const param = `priceKw${i}`;
+          qb.andWhere(
+            `(LOWER(product.name) LIKE :${param}
+            OR LOWER(productVariant.artical) LIKE :${param}
+            OR LOWER(product.keywords) LIKE :${param})`,
+            { [param]: `%${kw.toLowerCase()}%` },
+          );
+        });
+      }
     }
-    if (parent) {
-      queryBuilder.andWhere('categoryParent.url = :parent', { parent: parent });
+
+    if (publish !== undefined) {
+      qb.andWhere('product.publish = :publish', { publish: publish === 'true' });
     }
-    if (categories) {
-      queryBuilder.andWhere('category.url IN (:...categories)', { categories: categories });
+
+    if (parent || categories) {
+      qb.innerJoin('product.category', 'category');
+      if (parent) {
+        // Closure-table: match categories in the subtree of `parent`.
+        // If your products query matches only direct children (TypeORM's
+        // `@TreeParent()` join typically adds `depth = 1` in the closure),
+        // add `AND cc.depth = 1` below to match.
+        qb.innerJoin('category_closure', 'cc', 'cc.id_descendant = category.id')
+          .innerJoin('category', 'cp', 'cp.id = cc.id_ancestor')
+          .andWhere('cp.url = :parent', { parent });
+      }
+      if (categories) {
+        qb.andWhere('category.url IN (:...categories)', { categories });
+      }
     }
-    //  TODO add price rang based on tags, colors
-    return queryBuilder
+
+    if (tags) {
+      const tagsList = Array.isArray(tags) ? tags : [tags];
+      qb.andWhere(sub => {
+        const exists = sub
+          .subQuery()
+          .select('1')
+          .from('product_tags_tag', 'pt')
+          .innerJoin('tag', 't', 't.id = pt.tagId')
+          .where('pt.productId = product.id')
+          .andWhere('t.url IN (:...tags)', { tags: tagsList })
+          .getQuery();
+        return `EXISTS ${exists}`;
+      });
+    }
+
+    // ---- Variant-level filters ----
+    // Color is a property of the variant, so it must be a join + WHERE,
+    // not EXISTS — otherwise we'd keep the other variants' prices in the
+    // aggregate (the products query drops them, so min/max would be wrong).
+    if (colors) {
+      const colorsList = Array.isArray(colors) ? colors : [colors];
+      qb.innerJoin('productVariant.color', 'color').andWhere('color.url IN (:...colors)', { colors: colorsList });
+    }
+
+    if (available !== undefined) {
+      qb.andWhere('productVariant.available = :available', {
+        available: available === 'true',
+      });
+    }
+
+    return qb
       .select('MIN(productVariant.price)', 'minPrice')
       .addSelect('MAX(productVariant.price)', 'maxPrice')
       .getRawOne();

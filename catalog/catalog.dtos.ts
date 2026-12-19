@@ -41,6 +41,12 @@ export interface TagQueryDTO {
   readonly orderBy?: 'DESC' | 'ASC';
   readonly limit?: number;
   readonly offset?: number;
+  // NEW — used for cross-facet filtering
+  readonly colors?: string[] | string; // filter tags by active colors
+  readonly available?: string;
+  readonly publish?: string;
+  readonly minPrice?: number | string;
+  readonly maxPrice?: number | string;
 }
 
 export interface TagOnlyQueryDTO {
@@ -72,6 +78,11 @@ export interface ColorQueryDTO {
   readonly orderBy?: 'DESC' | 'ASC';
   readonly limit?: number;
   readonly offset?: number;
+  readonly tags?: string[] | string; // filter colors by active tags
+  readonly available?: string; // 'true' | 'false'
+  readonly publish?: string; // 'true' | 'false'
+  readonly minPrice?: number | string;
+  readonly maxPrice?: number | string;
 }
 
 export interface ColorOnlyQueryDTO {
